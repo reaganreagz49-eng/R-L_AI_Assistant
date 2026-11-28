@@ -7,7 +7,14 @@ const path = require("path");
 const root = __dirname;
 const port = process.env.PORT || 3000;
 
+
+const OWNER_PASSWORD = process.env.OWNER_PASSWORD;
 async function reply(message) {
+    
+    const isOwner = message.startsWith("/owner ") &&
+    message.slice(7) === OWNER_PASSWORD;
+    
+    const cleanMessage = isOwner ? message.slice(7) : message;
     const response = await fetch(
         "https://api.groq.com/openai/v1/chat/completions",
         {
@@ -22,11 +29,13 @@ async function reply(message) {
                 messages: [
                     {
                         role: "system",
-                        content: "You are R&L AI Assistant, a friendly and intelligent general AI assistant. Answer clearly and helpfully."
+                        content: isOwner
+    ? "You are R&L AI Assistant. Reagan is your boss. Address him as Boss."
+    : "You are R&L AI Assistant, a friendly and intelligent general AI assistant. Answer clearly and helpfully.",
                     },
                     {
                         role: "user",
-                        content: message
+                        content: cleanMessage
                     }
                 ]
             })
