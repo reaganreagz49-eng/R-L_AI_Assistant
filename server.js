@@ -1,20 +1,36 @@
 
-
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 
 const root = __dirname;
 const port = process.env.PORT || 3000;
-
-
 const OWNER_PASSWORD = process.env.OWNER_PASSWORD;
-async function reply(message) {
-    
-    const isOwner = message.startsWith("/owner ") &&
-    message.slice(7) === OWNER_PASSWORD;
-    
-    const cleanMessage = isOwner ? message.slice(7) : message;
+const sessions = new Set();
+
+function getSession(req) {
+    const cookies = (req.headers.cookie || "").split(";");
+
+    for (const cookie of cookies) {
+        const [name, ...parts] = cookie.trim().split("=");
+        if (name === "owner_session") return parts.join("=");
+    }
+
+    return null;
+}
+
+function passwordMatches(password) {
+    if (!OWNER_PASSWORD) return false;
+
+    const a = Buffer.from(password);
+    const b = Buffer.from(OWNER_PASSWORD);
+
+    return a.length === b.length &&
+        crypto.timingSafeEqual(a, b);
+}
+
+async function reply(message, isOwner) {
     const response = await fetch(
         "https://api.groq.com/openai/v1/chat/completions",
         {
@@ -30,12 +46,12 @@ async function reply(message) {
                     {
                         role: "system",
                         content: isOwner
-    ? "You are R&L AI Assistant. Reagan is your boss. Address him as Boss."
-    : "You are R&L AI Assistant, a friendly and intelligent general AI assistant. Answer clearly and helpfully.",
+                            ? "You are R&L AI Assistant. Reagan is your owner and boss. Address him as Boss."
+                            : "You are R&L AI Assistant, a friendly and intelligent general AI assistant. Answer clearly and helpfully."
                     },
                     {
                         role: "user",
-                        content: cleanMessage
+                        content: message
                     }
                 ]
             })
@@ -62,11 +78,40 @@ const server = http.createServer((req, res) => {
             try {
                 const message = JSON.parse(body).message;
 
-                if (!message || !message.trim()) {
+                if (typeof message !== "string" || !message.trim()) {
                     throw new Error("Please enter a message.");
                 }
 
-                const answer = await reply(message);
+                if (message.startsWith("/owner ")) {
+                    const password = message.slice(7);
+
+                    if (!passwordMatches(password)) {
+                        res.writeHead(401, {
+                            "Content-Type": "application/json"
+                        });
+                        return res.end(JSON.stringify({
+                            error: "Incorrect owner password."
+                        }));
+                    }
+
+                    const token = crypto.randomBytes(32).toString("hex");
+                    sessions.add(token);
+
+                    res.writeHead(200, {
+                        "Content-Type": "application/json",
+                        "Set-Cookie": "owner_session=" + token +
+                            "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=86400"
+                    });
+
+                    return res.end(JSON.stringify({
+                        reply: "Welcome, Boss Reagan. I recognize you as my owner."
+                    }));
+                }
+
+                const token = getSession(req);
+                const isOwner = token && sessions.has(token);
+
+                const answer = await reply(message, isOwner);
 
                 res.writeHead(200, {
                     "Content-Type": "application/json"
@@ -75,7 +120,7 @@ const server = http.createServer((req, res) => {
                 res.end(JSON.stringify({ reply: answer }));
 
             } catch (error) {
-    console.error("Chat error:", error);
+                console.error("Chat error:", error);
                 res.writeHead(500, {
                     "Content-Type": "application/json"
                 });
@@ -118,5 +163,5 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(port, () => {
-    console.log("R&L AI Assistant running at http://localhost:" + port);
+    console.log("R&L AI Assistant running at port " + port);
 });
