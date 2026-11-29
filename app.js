@@ -4,6 +4,7 @@ const i = document.querySelector("#msg");
 const c = document.querySelector("#chat");
 const b = f.querySelector("button");
 
+// Display chat messages
 function add(t, k) {
     let d = document.createElement("div");
     d.className = k;
@@ -12,6 +13,90 @@ function add(t, k) {
     c.scrollTop = c.scrollHeight;
 }
 
+// Emoji picker
+const emojis = [
+    "😀", "😂", "🤣", "😊", "😍", "🥰",
+    "😘", "😎", "🤔", "😭", "😢", "😡",
+    "👍", "👎", "👏", "🙏", "❤️", "💕",
+    "🔥", "🎉", "🚀", "💯", "🤝", "👌",
+    "😇", "😴", "🤗", "💪", "🌹", "⭐"
+];
+
+f.style.position = "relative";
+
+const emojiButton = document.createElement("button");
+emojiButton.type = "button";
+emojiButton.textContent = "😀";
+emojiButton.title = "Choose emoji";
+
+Object.assign(emojiButton.style, {
+    fontSize: "22px",
+    cursor: "pointer",
+    border: "none",
+    background: "transparent",
+    padding: "8px"
+});
+
+const picker = document.createElement("div");
+
+Object.assign(picker.style, {
+    display: "none",
+    position: "absolute",
+    bottom: "100%",
+    left: "0",
+    background: "#ffffff",
+    border: "1px solid #cccccc",
+    borderRadius: "10px",
+    padding: "10px",
+    width: "230px",
+    maxHeight: "180px",
+    overflowY: "auto",
+    gridTemplateColumns: "repeat(6, 1fr)",
+    gap: "5px",
+    zIndex: "9999"
+});
+
+emojis.forEach(emoji => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = emoji;
+
+    Object.assign(button.style, {
+        fontSize: "23px",
+        border: "none",
+        background: "transparent",
+        cursor: "pointer",
+        padding: "5px"
+    });
+
+    button.onclick = () => {
+        const start = i.selectionStart ?? i.value.length;
+        const end = i.selectionEnd ?? i.value.length;
+
+        i.value =
+            i.value.slice(0, start) +
+            emoji +
+            i.value.slice(end);
+
+        i.focus();
+        i.setSelectionRange(
+            start + emoji.length,
+            start + emoji.length
+        );
+    };
+
+    picker.appendChild(button);
+});
+
+emojiButton.onclick = () => {
+    picker.style.display =
+        picker.style.display === "grid" ? "none" : "grid";
+};
+
+f.insertBefore(emojiButton, i);
+f.appendChild(picker);
+
+// Send chat messages
 f.onsubmit = async e => {
     e.preventDefault();
 
@@ -20,12 +105,12 @@ f.onsubmit = async e => {
 
     add(message, "user");
     i.value = "";
+    picker.style.display = "none";
     b.disabled = true;
 
     try {
         let r = await fetch("/api/chat", {
             method: "POST",
-            credentials: "include",
             headers: {
                 "Content-Type": "application/json"
             },
@@ -36,7 +121,10 @@ f.onsubmit = async e => {
         add(d.reply || d.error, "bot");
 
     } catch {
-        add("Cannot reach the server. Please try again.", "bot");
+        add(
+            "Cannot reach the local server. Check that it is running.",
+            "bot"
+        );
     }
 
     b.disabled = false;
