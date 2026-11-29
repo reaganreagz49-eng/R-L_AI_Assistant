@@ -1,10 +1,8 @@
-
 const f = document.querySelector("#form");
 const i = document.querySelector("#msg");
 const c = document.querySelector("#chat");
 const b = f.querySelector("button");
 
-// Display chat messages
 function add(t, k) {
     let d = document.createElement("div");
     d.className = k;
@@ -13,14 +11,20 @@ function add(t, k) {
     c.scrollTop = c.scrollHeight;
 }
 
-// Emoji picker
-const emojis = [
-    "😀", "😂", "🤣", "😊", "😍", "🥰",
-    "😘", "😎", "🤔", "😭", "😢", "😡",
-    "👍", "👎", "👏", "🙏", "❤️", "💕",
-    "🔥", "🎉", "🚀", "💯", "🤝", "👌",
-    "😇", "😴", "🤗", "💪", "🌹", "⭐"
-];
+// Large emoji collection
+const emojiCategories = {
+    "Smileys": "😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🫢 🫣 🤫 🤔 🫡 🤐 🤨 😐 😑 😶 🫥 😏 😒 🙄 😬 🤥 😔 😪 🤤 😴 🥱 😷 🤒 🤕 🤢 🤮 🤧 🥵 🥶 🥴 😵 🤯 🤠 🥳 🥸 😎 🤓 🧐 😕 🫤 😟 🙁 ☹️ 😮 😯 😲 😳 🥺 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 👿 💀 ☠️ 💩 🤡 👻 👽 👾 🤖 🎃",
+    "Hands": "👋 🤚 🖐️ ✋ 🖖 🫱 🫲 🫳 🫴 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 🖕 👇 ☝️ 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 🫶 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪",
+    "Hearts": "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 ♥️",
+    "People": "👶 🧒 👦 👧 🧑 👨 👩 🧔 🧓 👴 👵 🙍 🙎 🙅 🙆 💁 🙋 🧏 🙇 🤦 🤷 👮 🕵️ 💂 🥷 👷 🤴 👸 👳 👲 🧕 👰 🤵 🫃 🫄 🤰 🤱 👼 🎅 🤶 🦸 🦹 🧙 🧚 🧛 🧜 🧝 🧞 🧟",
+    "Animals": "🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐻‍❄️ 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🙈 🙉 🙊 🐒 🦍 🦧 🐔 🐧 🐦 🐤 🐣 🦆 🦅 🦉 🦇 🐺 🐗 🐴 🦄 🐝 🪱 🦋 🐌 🐞 🐜 🪰 🪲 🦟 🦗 🕷️ 🦂 🐢 🐍 🦎 🐙 🦑 🦀 🦞 🐠 🐟 🐬 🐳 🦈 🐊 🐅 🐆 🦓 🦍 🐘 🦛 🦏 🐪 🦒 🦘 🦬 🐃 🐂 🐄 🐎 🐖 🐏 🐑 🦙 🐐 🦌 🐕 🐈 🐓 🦃 🦚 🦜 🦢 🦩 🕊️ 🐇 🦝 🦨 🦡 🦦 🦥 🦔",
+    "Food": "🍏 🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🫐 🍈 🍒 🍑 🥭 🍍 🥥 🥝 🍅 🥑 🥦 🥬 🥒 🌶️ 🫑 🌽 🥕 🫒 🧄 🧅 🥔 🍠 🥐 🥯 🍞 🥖 🥨 🧀 🥚 🍳 🧈 🥞 🧇 🥓 🥩 🍗 🍖 🌭 🍔 🍟 🍕 🫓 🥪 🥙 🧆 🌮 🌯 🫔 🥗 🥘 🫕 🍝 🍜 🍲 🍛 🍣 🍱 🥟 🍤 🍙 🍚 🍘 🍥 🥠 🥮 🍢 🍡 🍧 🍨 🍦 🥧 🧁 🍰 🎂 🍮 🍭 🍬 🍫 🍿 🍩 🍪 🥜 🌰 🍯",
+    "Travel": "🚗 🚕 🚙 🚌 🚎 🏎️ 🚓 🚑 🚒 🚐 🛻 🚚 🚛 🚜 🏍️ 🛵 🚲 🛴 🚏 🚉 🚆 🚄 🚅 🚈 🚂 ✈️ 🛫 🛬 🚀 🛸 🚁 ⛵ 🚤 🛥️ 🛳️ 🚢 ⚓ 🏖️ 🏝️ 🏕️ 🏜️ 🏔️ ⛰️ 🌋 🗻 🏠 🏡 🏢 🏬 🏦 🏥 🏫 🏰 🗼 🗽 🌉 🌃 🌆 🌇 🌄 🌅",
+    "Activities": "⚽ 🏀 🏈 ⚾ 🥎 🎾 🏐 🏉 🎱 🏓 🏸 🏒 🏑 🥍 🏏 🪃 🥊 🥋 🛹 🛼 ⛸️ 🎿 🏂 🏋️ 🤼 🤸 ⛹️ 🤺 🏇 🧘 🏄 🏊 🚴 🚵 🏆 🥇 🥈 🥉 🏅 🎖️ 🏵️ 🎗️ 🎫 🎟️ 🎪 🤹 🎭 🩰 🎨 🎬 🎤 🎧 🎼 🎹 🥁 🎷 🎺 🎸 🎻 🎮 🕹️ 🎲 ♟️ 🎯 🎳 🎰",
+    "Objects": "⌚ 📱 📲 💻 ⌨️ 🖥️ 🖨️ 🖱️ 🖲️ 💽 💾 💿 📀 📷 📸 📹 🎥 📞 ☎️ 📺 📻 🎙️ 🎚️ 🎛️ 🧭 ⏱️ ⏰ ⌛ 📡 🔋 🪫 🔌 💡 🔦 🕯️ 🪔 🧯 🛢️ 💸 💵 💴 💶 💷 💰 🪙 💳 💎 ⚖️ 🔧 🔨 ⚒️ 🛠️ ⛏️ 🪓 🪚 🔩 ⚙️ 🧰 🧲 🪜 🧪 🧫 🧬 🔬 🔭 📚 📖 📝 ✏️ 🖊️ 🖋️ ✂️ 📌 📍 🔒 🔓 🔑 🗝️ 🛡️ 🧸 🪞 🛏️ 🛋️ 🚪 🪑 🚽 🚿 🛁 🧴 🧹 🧺 🧻 🧼 🪥",
+    "Nature": "🌍 🌎 🌏 🌐 🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘 🌙 🌚 🌛 🌜 🌝 🌞 ☀️ 🌤️ ⛅ 🌥️ ☁️ 🌦️ 🌧️ ⛈️ 🌩️ 🌨️ ❄️ ☃️ ⛄ 🌬️ 💨 🌪️ 🌫️ 🌈 ☔ ⚡ 🔥 💧 🌊 🌸 💐 🌷 🌹 🥀 🌺 🌻 🌼 🌵 🌲 🌳 🌴 🌱 🌿 ☘️ 🍀 🍁 🍂 🍃",
+    "Symbols": "❤️ 💯 💢 💥 💫 💦 💨 🕳️ 💬 👁️‍🗨️ 🗨️ 🗯️ 💭 💤 ✨ ⭐ 🌟 🌠 🔥 🎉 🎊 🎈 🎁 🏆 🥇 🥈 🥉 ✔️ ☑️ ✅ ❌ ❎ ➕ ➖ ➗ ✖️ ♾️ 💲 💱 ™️ ©️ ®️ ⚠️ 🚫 ⛔ 🔞 🔴 🟠 🟡 🟢 🔵 🟣 ⚫ ⚪ 🟤 🔶 🔷 🔸 🔹 🔺 🔻"
+};
 
 f.style.position = "relative";
 
@@ -48,55 +52,66 @@ Object.assign(picker.style, {
     border: "1px solid #cccccc",
     borderRadius: "10px",
     padding: "10px",
-    width: "230px",
-    maxHeight: "180px",
+    width: "280px",
+    maxHeight: "260px",
     overflowY: "auto",
-    gridTemplateColumns: "repeat(6, 1fr)",
-    gap: "5px",
-    zIndex: "9999"
+    zIndex: "9999",
+    boxShadow: "0 4px 15px rgba(0,0,0,0.2)"
 });
 
-emojis.forEach(emoji => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = emoji;
+for (const [category, emojiText] of Object.entries(emojiCategories)) {
+    const heading = document.createElement("div");
+    heading.textContent = category;
+    Object.assign(heading.style, {
+        fontWeight: "bold",
+        margin: "8px 0",
+        color: "#333"
+    });
+    picker.appendChild(heading);
 
-    Object.assign(button.style, {
-        fontSize: "23px",
-        border: "none",
-        background: "transparent",
-        cursor: "pointer",
-        padding: "5px"
+    const grid = document.createElement("div");
+    Object.assign(grid.style, {
+        display: "grid",
+        gridTemplateColumns: "repeat(7, 1fr)",
+        gap: "3px"
     });
 
-    button.onclick = () => {
-        const start = i.selectionStart ?? i.value.length;
-        const end = i.selectionEnd ?? i.value.length;
+    emojiText.split(" ").forEach(emoji => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = emoji;
 
-        i.value =
-            i.value.slice(0, start) +
-            emoji +
-            i.value.slice(end);
+        Object.assign(button.style, {
+            fontSize: "22px",
+            border: "none",
+            background: "transparent",
+            cursor: "pointer",
+            padding: "4px"
+        });
 
-        i.focus();
-        i.setSelectionRange(
-            start + emoji.length,
-            start + emoji.length
-        );
-    };
+        button.onclick = () => {
+            const start = i.selectionStart ?? i.value.length;
+            const end = i.selectionEnd ?? i.value.length;
 
-    picker.appendChild(button);
-});
+            i.value = i.value.slice(0, start) + emoji + i.value.slice(end);
+            i.focus();
+            i.setSelectionRange(start + emoji.length, start + emoji.length);
+        };
+
+        grid.appendChild(button);
+    });
+
+    picker.appendChild(grid);
+}
 
 emojiButton.onclick = () => {
     picker.style.display =
-        picker.style.display === "grid" ? "none" : "grid";
+        picker.style.display === "block" ? "none" : "block";
 };
 
 f.insertBefore(emojiButton, i);
 f.appendChild(picker);
 
-// Send chat messages
 f.onsubmit = async e => {
     e.preventDefault();
 
@@ -111,20 +126,14 @@ f.onsubmit = async e => {
     try {
         let r = await fetch("/api/chat", {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ message })
         });
 
         let d = await r.json();
         add(d.reply || d.error, "bot");
-
     } catch {
-        add(
-            "Cannot reach the local server. Check that it is running.",
-            "bot"
-        );
+        add("Cannot reach the local server. Check that it is running.", "bot");
     }
 
     b.disabled = false;
