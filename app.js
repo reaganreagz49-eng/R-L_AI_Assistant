@@ -4,7 +4,27 @@ const i = document.querySelector("#msg");
 const c = document.querySelector("#chat");
 const b = f.querySelector("button");
 
-function add(t, k) {
+const HISTORY_KEY = "rl_chat_history";
+
+function saveHistory(t, k) {
+    try {
+        const history = JSON.parse(
+            localStorage.getItem(HISTORY_KEY) || "[]"
+        );
+
+        history.push({ text: t, type: k });
+
+        // Keep the latest 200 messages
+        localStorage.setItem(
+            HISTORY_KEY,
+            JSON.stringify(history.slice(-200))
+        );
+    } catch (error) {
+        console.error("Could not save chat history:", error);
+    }
+}
+
+function add(t, k, save = true) {
     let d = document.createElement("div");
     d.className = k;
 
@@ -42,6 +62,29 @@ function add(t, k) {
 
     c.appendChild(d);
     c.scrollTop = c.scrollHeight;
+
+    if (save) {
+        saveHistory(t, k);
+    }
+}
+
+// Restore previous conversations
+try {
+    const history = JSON.parse(
+        localStorage.getItem(HISTORY_KEY) || "[]"
+    );
+
+    history.forEach(item => {
+        if (
+            item &&
+            typeof item.text === "string" &&
+            (item.type === "user" || item.type === "bot")
+        ) {
+            add(item.text, item.type, false);
+        }
+    });
+} catch (error) {
+    console.error("Could not load chat history:", error);
 }
 
 // Large emoji collection
