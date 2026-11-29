@@ -46,8 +46,9 @@ async function reply(message, isOwner) {
                     {
                         role: "system",
                         content: isOwner
-                            ? "You are R&L AI Assistant. Reagan is your owner and boss. Address him as Boss."
-                            : "You are R&L AI Assistant, a friendly and intelligent general AI assistant. Answer clearly and helpfully."
+        
+    ? "You are R&L AI Assistant. Reagan is your owner and boss. Address him as Boss."
+    : "You are R&L AI Assistant. Reagan is your boss. Whenever anyone asks who your boss is, answer: Reagan is my boss. Address ordinary users normally."
                     },
                     {
                         role: "user",
