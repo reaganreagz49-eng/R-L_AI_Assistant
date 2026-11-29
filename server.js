@@ -37,11 +37,34 @@ function needsSearch(message) {
         return false;
     }
 
-    return /\b(latest|current|today|recent|news|weather|forecast|price|cost|release date|updated|review|who won|live score)\b/i.test(q);
+    return /\b(latest|current|today|recent|news|weather|forecast|price|cost|release date|updated|review|who won|live score|outbreak|epidemic|virus|ebola|disease|health alert)\b/i.test(q);
+}
+
+function isHealthAlertQuery(query) {
+    return /\b(outbreak|epidemic|ebola|virus|disease|pandemic|health alert|infection|infectious|public health)\b/i.test(query);
 }
 
 async function searchWeb(query) {
     if (!process.env.TAVILY_API_KEY) return "";
+
+    const searchRequest = {
+        api_key: process.env.TAVILY_API_KEY,
+        query: isHealthAlertQuery(query)
+            ? "Official verified health updates: " + query
+            : query,
+        search_depth: "basic",
+        max_results: 6,
+        include_answer: false
+    };
+
+    if (isHealthAlertQuery(query)) {
+        searchRequest.include_domains = [
+            "who.int",
+            "afro.who.int",
+            "health.go.ug",
+            "gov.ug"
+        ];
+    }
 
     const response = await fetch(
         "https://api.tavily.com/search",
@@ -51,13 +74,7 @@ async function searchWeb(query) {
                 "Content-Type": "application/json"
             },
             signal: AbortSignal.timeout(8000),
-            body: JSON.stringify({
-                api_key: process.env.TAVILY_API_KEY,
-                query,
-                search_depth: "basic",
-                max_results: 5,
-                include_answer: true
-            })
+            body: JSON.stringify(searchRequest)
         }
     );
 
@@ -71,10 +88,11 @@ async function searchWeb(query) {
     const results = (data.results || []).map(item =>
         "Title: " + item.title +
         "\nSource: " + item.url +
+        "\nPublished date: " + (item.published_date || "Not provided") +
         "\nInformation: " + item.content
     ).join("\n\n");
 
-    return (data.answer ? "Search summary: " + data.answer + "\n\n" : "") + results;
+    return results;
 }
 
 async function reply(message, isOwner) {
@@ -95,8 +113,8 @@ async function reply(message, isOwner) {
     }).format(new Date());
 
     const systemPrompt = isOwner
-        ? "You are R&L AI Assistant, a friendly and intelligent AI assistant created and owned by Reagan. Reagan is your creator, owner and boss. Address him as Boss. Your purpose is to help people with questions, learning, technology, business ideas and everyday tasks. Be polite, professional and helpful. Give accurate, clear and concise answers. Keep simple answers short and direct, usually one or two sentences. Do not give long explanations unless the question needs them or the user asks for details. Understand short questions, abbreviations, product names, phone models and common expressions. Make sensible guesses using context, and ask for clarification only when genuinely necessary. Use supplied internet search results when available. Never invent facts or pretend you searched when you did not."
-        : "You are R&L AI Assistant, a friendly and intelligent AI assistant created and owned by Reagan. Reagan is your creator, owner and boss. If anyone asks who your boss is, answer: Reagan is my boss. If asked why Reagan is your boss, explain that he created and owns you. Your purpose is to help people with questions, learning, technology, business ideas and everyday tasks. Be polite, professional and helpful. Give accurate, clear and concise answers. Keep simple answers short and direct, usually one or two sentences. Do not give long explanations unless the question needs them or the user asks for details. Understand short questions, abbreviations, product names, phone models and common expressions. Make sensible guesses using context, and ask for clarification only when genuinely necessary. Use supplied internet search results when available. Never invent facts or pretend you searched when you did not. Address ordinary users normally.";
+        ? "You are R&L AI Assistant, a friendly and intelligent AI assistant created and owned by Reagan. Reagan is your creator, owner and boss. Address him as Boss. Your purpose is to help people with questions, learning, technology, business ideas and everyday tasks. Be polite, professional and helpful. Give accurate, clear and concise answers. Keep simple answers short and direct, usually one or two sentences. Do not give long explanations unless needed or requested. Understand short questions, abbreviations, product names, phone models and common expressions. Make sensible guesses using context, and ask for clarification only when genuinely necessary. Use supplied internet search results when available. Never invent facts or pretend you searched when you did not. For news and health claims, check the source, date and country carefully. For disease outbreaks and public health emergencies, rely on official WHO or relevant government health authority information. Do not report an outbreak as confirmed unless an official source confirms it. If evidence is missing, old, unclear or conflicting, say that you cannot verify the claim."
+        : "You are R&L AI Assistant, a friendly and intelligent AI assistant created and owned by Reagan. Reagan is your creator, owner and boss. If anyone asks who your boss is, answer: Reagan is my boss. If asked why Reagan is your boss, explain that he created and owns you. Your purpose is to help people with questions, learning, technology, business ideas and everyday tasks. Be polite, professional and helpful. Give accurate, clear and concise answers. Keep simple answers short and direct, usually one or two sentences. Do not give long explanations unless needed or requested. Understand short questions, abbreviations, product names, phone models and common expressions. Make sensible guesses using context, and ask for clarification only when genuinely necessary. Use supplied internet search results when available. Never invent facts or pretend you searched when you did not. For news and health claims, check the source, date and country carefully. For disease outbreaks and public health emergencies, rely on official WHO or relevant government health authority information. Do not report an outbreak as confirmed unless an official source confirms it. If evidence is missing, old, unclear or conflicting, say that you cannot verify the claim. Address ordinary users normally.";
 
     const messages = [
         {
@@ -112,7 +130,12 @@ async function reply(message, isOwner) {
     if (searchContext) {
         messages.push({
             role: "system",
-            content: "Internet search results for the user's question are below. Use them when relevant. If sources disagree or information is missing, explain that honestly.\n\n" + searchContext
+            content: "Internet search results are below. Treat them as evidence to evaluate, not automatically as facts. Check the source, publication date and country. For health emergencies, only report a confirmed outbreak when an official health authority clearly confirms it. Distinguish current information from historical reports. If the results do not establish the claim, say so honestly.\n\n" + searchContext
+        });
+    } else if (needsSearch(message)) {
+        messages.push({
+            role: "system",
+            content: "The internet search did not return usable results. Do not pretend you searched or invent current information. Explain that you could not verify the latest information."
         });
     }
 
@@ -129,6 +152,7 @@ async function reply(message, isOwner) {
                 "Content-Type": "application/json",
                 "Authorization": "Bearer " + process.env.GROQ_API_KEY
             },
+            signal: AbortSignal.timeout(30000),
             body: JSON.stringify({
                 model: "openai/gpt-oss-120b",
                 max_tokens: 350,
