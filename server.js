@@ -31,7 +31,7 @@ function passwordMatches(password) {
 }
 
 function needsSearch(message) {
-    return /\b(do you know|who is|what is|what are|where is|when is|when did|how much|how many|latest|current|today|recent|news|price|cost|specifications|specs|release date|version|updated|review)\b/i.test(message);
+    return /\b(latest|current|today|recent|news|weather|forecast|price|cost|release date|updated|review|who won|live score)\b/i.test(message);
 }
 
 async function searchWeb(query) {
