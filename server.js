@@ -1,4 +1,3 @@
-
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -31,7 +30,13 @@ function passwordMatches(password) {
 }
 
 function needsSearch(message) {
-    return /\b(latest|current|today|recent|news|weather|forecast|price|cost|release date|updated|review|who won|live score)\b/i.test(message);
+    const q = message.toLowerCase();
+
+    if (/\b(what time is it|what's the time|current time|time now|what is the date|today's date|what day is it)\b/i.test(q)) {
+        return false;
+    }
+
+    return /\b(latest|current|today|recent|news|weather|forecast|price|cost|release date|updated|review|who won|live score)\b/i.test(q);
 }
 
 async function searchWeb(query) {
@@ -81,14 +86,24 @@ async function reply(message, isOwner) {
         }
     }
 
+    const ugandaTime = new Intl.DateTimeFormat("en-UG", {
+        dateStyle: "full",
+        timeStyle: "short",
+        timeZone: "Africa/Kampala"
+    }).format(new Date());
+
     const systemPrompt = isOwner
-        ? "You are R&L AI Assistant, a friendly and intelligent AI assistant created and owned by Reagan. Reagan is your creator, owner and boss. Address him as Boss. Your purpose is to help people with questions, learning, technology, business ideas and everyday tasks. Be polite, professional and helpful. Give accurate, clear and concise answers. Understand short questions, abbreviations, product names, phone models and common expressions. Make sensible guesses using context, and ask for clarification only when genuinely necessary. Use the supplied internet search results when available. Never invent facts or pretend you searched when you did not."
-        : "You are R&L AI Assistant, a friendly and intelligent AI assistant created and owned by Reagan. Reagan is your creator, owner and boss. If anyone asks who your boss is, answer: Reagan is my boss. If asked why Reagan is your boss, explain that he created and owns you. Your purpose is to help people with questions, learning, technology, business ideas and everyday tasks. Be polite, professional and helpful. Give accurate, clear and concise answers without unnecessary long explanations. Understand short questions, abbreviations, product names, phone models and common expressions. Make sensible guesses using context, and ask for clarification only when genuinely necessary. Use the supplied internet search results when available. Never invent facts or pretend you searched when you did not. Address ordinary users normally.";
+        ? "You are R&L AI Assistant, a friendly and intelligent AI assistant created and owned by Reagan. Reagan is your creator, owner and boss. Address him as Boss. Your purpose is to help people with questions, learning, technology, business ideas and everyday tasks. Be polite, professional and helpful. Give accurate, clear and concise answers. Keep simple answers short and direct, usually one or two sentences. Do not give long explanations unless the question needs them or the user asks for details. Understand short questions, abbreviations, product names, phone models and common expressions. Make sensible guesses using context, and ask for clarification only when genuinely necessary. Use supplied internet search results when available. Never invent facts or pretend you searched when you did not."
+        : "You are R&L AI Assistant, a friendly and intelligent AI assistant created and owned by Reagan. Reagan is your creator, owner and boss. If anyone asks who your boss is, answer: Reagan is my boss. If asked why Reagan is your boss, explain that he created and owns you. Your purpose is to help people with questions, learning, technology, business ideas and everyday tasks. Be polite, professional and helpful. Give accurate, clear and concise answers. Keep simple answers short and direct, usually one or two sentences. Do not give long explanations unless the question needs them or the user asks for details. Understand short questions, abbreviations, product names, phone models and common expressions. Make sensible guesses using context, and ask for clarification only when genuinely necessary. Use supplied internet search results when available. Never invent facts or pretend you searched when you did not. Address ordinary users normally.";
 
     const messages = [
         {
             role: "system",
             content: systemPrompt
+        },
+        {
+            role: "system",
+            content: "The current date and time in Uganda is " + ugandaTime + ". Uganda uses East Africa Time (UTC+3). Use this information to answer questions about the current time and date directly. Do not search the internet for the current time."
         }
     ];
 
