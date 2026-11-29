@@ -109,6 +109,55 @@ emojiButton.onclick = () => {
         picker.style.display === "block" ? "none" : "block";
 };
 
+
+// Voice input
+const voiceButton = document.createElement("button");
+voiceButton.type = "button";
+voiceButton.textContent = "🎤";
+voiceButton.title = "Speak your message";
+
+Object.assign(voiceButton.style, {
+    fontSize: "22px",
+    cursor: "pointer",
+    border: "none",
+    background: "transparent",
+    padding: "8px"
+});
+
+f.insertBefore(voiceButton, i);
+
+const SpeechRecognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
+
+if (SpeechRecognition) {
+    const recognition = new SpeechRecognition();
+    recognition.lang = "en-US";
+    recognition.interimResults = false;
+
+    voiceButton.onclick = () => {
+        recognition.start();
+        voiceButton.textContent = "🔴";
+    };
+
+    recognition.onresult = event => {
+        const spokenText = event.results[0][0].transcript;
+        i.value += (i.value ? " " : "") + spokenText;
+        voiceButton.textContent = "🎤";
+    };
+
+    recognition.onerror = () => {
+        voiceButton.textContent = "🎤";
+        alert("Voice input failed. Please try again.");
+    };
+
+    recognition.onend = () => {
+        voiceButton.textContent = "🎤";
+    };
+} else {
+    voiceButton.onclick = () => {
+        alert("Voice input is not supported by this browser.");
+    };
+}
 f.insertBefore(emojiButton, i);
 f.appendChild(picker);
 
