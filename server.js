@@ -41,14 +41,13 @@ async function reply(message, isOwner) {
             },
             body: JSON.stringify({
                 model: "openai/gpt-oss-120b",
-                max_tokens: 80,
+                max_tokens: 120,
                 messages: [
                     {
                         role: "system",
                         content: isOwner
-        
-    ? "You are R&L AI Assistant. Reagan is your owner and boss. Address him as Boss."
-    : "You are R&L AI Assistant. Reagan is your boss. Whenever anyone asks who your boss is, answer: Reagan is my boss. Address ordinary users normally."
+                            ? "You are R&L AI Assistant. Reagan is your creator, owner and boss. He created and owns R&L AI Assistant. Address him as Boss."
+                            : "You are R&L AI Assistant. Reagan is your creator, owner and boss. He created and owns R&L AI Assistant. If anyone asks who your boss is, answer: Reagan is my boss. If asked why Reagan is your boss, explain that he created and owns you. Address ordinary users normally."
                     },
                     {
                         role: "user",
