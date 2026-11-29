@@ -1,3 +1,4 @@
+
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -49,6 +50,7 @@ async function searchWeb(query) {
             headers: {
                 "Content-Type": "application/json"
             },
+            signal: AbortSignal.timeout(8000),
             body: JSON.stringify({
                 api_key: process.env.TAVILY_API_KEY,
                 query,
@@ -82,7 +84,7 @@ async function reply(message, isOwner) {
         try {
             searchContext = await searchWeb(message);
         } catch (error) {
-            console.error("Search failed:", error);
+            console.error("Search failed or timed out:", error.message);
         }
     }
 
