@@ -1,3 +1,4 @@
+
 const f = document.querySelector("#form");
 const i = document.querySelector("#msg");
 const c = document.querySelector("#chat");
@@ -6,7 +7,39 @@ const b = f.querySelector("button");
 function add(t, k) {
     let d = document.createElement("div");
     d.className = k;
-    d.textContent = t;
+
+    const message = document.createElement("span");
+    message.textContent = t;
+    d.appendChild(message);
+
+    if (k === "bot") {
+        const speakButton = document.createElement("button");
+        speakButton.type = "button";
+        speakButton.textContent = "🔊";
+        speakButton.title = "Read answer aloud";
+
+        Object.assign(speakButton.style, {
+            marginLeft: "8px",
+            cursor: "pointer",
+            border: "none",
+            background: "transparent",
+            padding: "4px"
+        });
+
+        speakButton.onclick = () => {
+            if (!("speechSynthesis" in window)) {
+                alert("Read aloud is not supported by this browser.");
+                return;
+            }
+
+            speechSynthesis.cancel();
+            const speech = new SpeechSynthesisUtterance(t);
+            speechSynthesis.speak(speech);
+        };
+
+        d.appendChild(speakButton);
+    }
+
     c.appendChild(d);
     c.scrollTop = c.scrollHeight;
 }
@@ -62,14 +95,17 @@ Object.assign(picker.style, {
 for (const [category, emojiText] of Object.entries(emojiCategories)) {
     const heading = document.createElement("div");
     heading.textContent = category;
+
     Object.assign(heading.style, {
         fontWeight: "bold",
         margin: "8px 0",
         color: "#333"
     });
+
     picker.appendChild(heading);
 
     const grid = document.createElement("div");
+
     Object.assign(grid.style, {
         display: "grid",
         gridTemplateColumns: "repeat(7, 1fr)",
@@ -108,7 +144,6 @@ emojiButton.onclick = () => {
     picker.style.display =
         picker.style.display === "block" ? "none" : "block";
 };
-
 
 // Voice input
 const voiceButton = document.createElement("button");
@@ -158,6 +193,7 @@ if (SpeechRecognition) {
         alert("Voice input is not supported by this browser.");
     };
 }
+
 f.insertBefore(emojiButton, i);
 f.appendChild(picker);
 
