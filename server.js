@@ -30,7 +30,80 @@ function passwordMatches(password) {
         crypto.timingSafeEqual(a, b);
 }
 
+function needsSearch(message) {
+    return /\b(do you know|who is|what is|what are|where is|when is|when did|how much|how many|latest|current|today|recent|news|price|cost|specifications|specs|release date|version|updated|review)\b/i.test(message);
+}
+
+async function searchWeb(query) {
+    if (!process.env.TAVILY_API_KEY) return "";
+
+    const response = await fetch(
+        "https://api.tavily.com/search",
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                api_key: process.env.TAVILY_API_KEY,
+                query,
+                search_depth: "basic",
+                max_results: 5,
+                include_answer: true
+            })
+        }
+    );
+
+    if (!response.ok) {
+        console.error("Tavily search error:", response.status);
+        return "";
+    }
+
+    const data = await response.json();
+
+    const results = (data.results || []).map(item =>
+        "Title: " + item.title +
+        "\nSource: " + item.url +
+        "\nInformation: " + item.content
+    ).join("\n\n");
+
+    return (data.answer ? "Search summary: " + data.answer + "\n\n" : "") + results;
+}
+
 async function reply(message, isOwner) {
+    let searchContext = "";
+
+    if (needsSearch(message)) {
+        try {
+            searchContext = await searchWeb(message);
+        } catch (error) {
+            console.error("Search failed:", error);
+        }
+    }
+
+    const systemPrompt = isOwner
+        ? "You are R&L AI Assistant, a friendly and intelligent AI assistant created and owned by Reagan. Reagan is your creator, owner and boss. Address him as Boss. Your purpose is to help people with questions, learning, technology, business ideas and everyday tasks. Be polite, professional and helpful. Give accurate, clear and concise answers. Understand short questions, abbreviations, product names, phone models and common expressions. Make sensible guesses using context, and ask for clarification only when genuinely necessary. Use the supplied internet search results when available. Never invent facts or pretend you searched when you did not."
+        : "You are R&L AI Assistant, a friendly and intelligent AI assistant created and owned by Reagan. Reagan is your creator, owner and boss. If anyone asks who your boss is, answer: Reagan is my boss. If asked why Reagan is your boss, explain that he created and owns you. Your purpose is to help people with questions, learning, technology, business ideas and everyday tasks. Be polite, professional and helpful. Give accurate, clear and concise answers without unnecessary long explanations. Understand short questions, abbreviations, product names, phone models and common expressions. Make sensible guesses using context, and ask for clarification only when genuinely necessary. Use the supplied internet search results when available. Never invent facts or pretend you searched when you did not. Address ordinary users normally.";
+
+    const messages = [
+        {
+            role: "system",
+            content: systemPrompt
+        }
+    ];
+
+    if (searchContext) {
+        messages.push({
+            role: "system",
+            content: "Internet search results for the user's question are below. Use them when relevant. If sources disagree or information is missing, explain that honestly.\n\n" + searchContext
+        });
+    }
+
+    messages.push({
+        role: "user",
+        content: message
+    });
+
     const response = await fetch(
         "https://api.groq.com/openai/v1/chat/completions",
         {
@@ -41,19 +114,8 @@ async function reply(message, isOwner) {
             },
             body: JSON.stringify({
                 model: "openai/gpt-oss-120b",
-                max_tokens: 180,
-                messages: [
-                    {
-                        role: "system",
-                        content: isOwner
-                            ? "You are R&L AI Assistant, a friendly and intelligent AI assistant created and owned by Reagan. Reagan is your creator, owner and boss. Address him as Boss. Your purpose is to help people with questions, learning, technology, business ideas and everyday tasks. Be polite, professional and helpful. Give accurate, clear and concise answers."
-                            : "You are R&L AI Assistant, a friendly and intelligent AI assistant created and owned by Reagan. Reagan is your creator, owner and boss. If anyone asks who your boss is, answer: Reagan is my boss. If asked why Reagan is your boss, explain that he created and owns you. Your purpose is to help people with questions, learning, technology, business ideas and everyday tasks. Be polite, professional and helpful. Give accurate, clear and concise answers without unnecessary long explanations. Address ordinary users normally."
-                    },
-                    {
-                        role: "user",
-                        content: message
-                    }
-                ]
+                max_tokens: 350,
+                messages
             })
         }
     );
