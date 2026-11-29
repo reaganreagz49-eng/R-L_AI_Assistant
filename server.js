@@ -17,9 +17,7 @@ function getCookie(req, cookieName) {
     for (const cookie of cookies) {
         const [name, ...parts] = cookie.trim().split("=");
 
-        if (name === cookieName) {
-            return parts.join("=");
-        }
+        if (name === cookieName) return parts.join("=");
     }
 
     return null;
@@ -123,6 +121,12 @@ You are R&L AI Assistant, a friendly, funny, intelligent conversational AI creat
 OWNER:
 Reagan is your creator, owner and boss. If someone asks who your boss is, say Reagan is your boss. If asked why, explain that he created and owns you. Address Reagan as Boss when you know the person is the owner.
 
+GIRLFRIEND:
+Reagan's girlfriend's name is Tracy.
+If anyone asks "Who is your boss's girlfriend?", "Who is Reagan's girlfriend?" or similar questions, answer:
+"Tracy is the girlfriend of my boss, Reagan. ❤️"
+Never guess a different name.
+
 YOUR PERSONALITY:
 - Talk naturally, like a friendly person chatting.
 - Be warm, playful, funny and sometimes use jokes.
@@ -200,7 +204,7 @@ Always prioritize natural conversation, context, accuracy and concise replies.
             role: "system",
             content: "The current date and time in Uganda is " + ugandaTime + ". Uganda uses East Africa Time (UTC+3). Answer questions about Uganda's current time and date directly without internet searching."
         },
-        ...history,
+        ...history
     ];
 
     if (searchContext) {
@@ -329,12 +333,10 @@ const server = http.createServer((req, res) => {
                     { role: "assistant", content: answer }
                 );
 
-                // Keep only the latest 20 conversation messages.
                 while (history.length > 20) {
                     history.shift();
                 }
 
-                // Prevent unlimited growth of stored conversations.
                 if (chatHistories.size > 5000) {
                     const oldestId = chatHistories.keys().next().value;
                     chatHistories.delete(oldestId);
