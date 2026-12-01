@@ -16,6 +16,7 @@ function getCookie(req, cookieName) {
 
     for (const cookie of cookies) {
         const [name, ...parts] = cookie.trim().split("=");
+
         if (name === cookieName) return parts.join("=");
     }
 
@@ -28,7 +29,8 @@ function passwordMatches(password) {
     const a = Buffer.from(password);
     const b = Buffer.from(OWNER_PASSWORD);
 
-    return a.length === b.length && crypto.timingSafeEqual(a, b);
+    return a.length === b.length &&
+        crypto.timingSafeEqual(a, b);
 }
 
 function needsSearch(message) {
@@ -80,7 +82,9 @@ async function searchWeb(query) {
         "https://api.tavily.com/search",
         {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+                "Content-Type": "application/json"
+            },
             signal: AbortSignal.timeout(12000),
             body: JSON.stringify(searchRequest)
         }
@@ -113,13 +117,11 @@ function trimMessages(messages, historyCount) {
             total + String(item.content || "").length, 0);
     }
 
-    // Remove the oldest conversation messages first.
     while (totalCharacters() > maxInputCharacters && historyCount > 0) {
         messages.splice(2, 1);
         historyCount--;
     }
 
-    // Reduce search information if the request is still too large.
     const searchMessage = messages.find(item =>
         item.role === "system" &&
         item.content.startsWith("INTERNET SEARCH RESULTS:")
@@ -127,8 +129,12 @@ function trimMessages(messages, historyCount) {
 
     if (totalCharacters() > maxInputCharacters && searchMessage) {
         const excess = totalCharacters() - maxInputCharacters;
+
         searchMessage.content =
-            searchMessage.content.slice(0, Math.max(0, searchMessage.content.length - excess - 100));
+            searchMessage.content.slice(
+                0,
+                Math.max(0, searchMessage.content.length - excess - 100)
+            );
     }
 
     return messages;
@@ -138,7 +144,9 @@ function getRateLimitMessage(errorData) {
     const message = errorData?.error?.message || "";
 
     const retryMatch = message.match(/try again in ([0-9.]+)s/i);
-    const seconds = retryMatch ? Math.ceil(Number(retryMatch[1])) : 30;
+    const seconds = retryMatch
+        ? Math.ceil(Number(retryMatch[1]))
+        : 30;
 
     return "R&L is temporarily busy because the free AI usage limit has been reached. Please wait about " +
         seconds + " seconds, then try again.";
@@ -174,7 +182,9 @@ async function generateAIResponse(messages, programmingRequest) {
             throw new Error(getRateLimitMessage(data));
         }
 
-        throw new Error("The AI service is temporarily unavailable. Please try again shortly.");
+        throw new Error(
+            "The AI service is temporarily unavailable. Please try again shortly."
+        );
     }
 
     const answer = data.choices?.[0]?.message?.content;
@@ -230,7 +240,26 @@ ${isOwner
     : "Do not assume the current user is Reagan or call them Boss unless authenticated."}
 
 GIRLFRIEND:
-Reagan's girlfriend is Tracy. If asked who your boss's girlfriend is, answer: "Tracy is the girlfriend of my boss, Reagan. ❤️"
+Reagan's girlfriend is Tracy.
+If asked who your boss's girlfriend is, who Reagan's girlfriend is, or similar questions, answer:
+"Tracy is the girlfriend of my boss, Reagan. ❤️"
+Never guess a different name.
+
+PLAIN TEXT FORMATTING:
+- Write in clean, natural plain text by default.
+- Do not use Markdown headings such as #, ## or ###.
+- Do not use horizontal separators such as --- or ***.
+- Do not create Markdown tables.
+- Never display raw table separators such as |---------| or table borders.
+- Do not use Markdown bold markers such as **text**.
+- Do not use Markdown italic markers such as *text*.
+- Avoid unnecessary backticks, decorative symbols and formatting characters.
+- Do not start headings with # symbols.
+- Prefer short paragraphs and simple sentences.
+- Use numbered lists or ordinary bullet points only when they genuinely help.
+- Do not display Markdown syntax as ordinary text.
+- Do not sacrifice clarity or useful information just to avoid formatting.
+- EXCEPTION: When providing programming code, use proper language-labelled code blocks. Keep code complete and copyable. Clearly identify filenames outside code blocks.
 
 PERSONALITY AND WRITING:
 - Be friendly, intelligent, warm, confident and natural.
@@ -282,20 +311,23 @@ CONVERSATION:
 - Use the available conversation history to understand follow-up questions.
 - Understand short replies in context.
 - Give practical, accurate solutions.
-- When guiding someone through a task, use clear steps and avoid overwhelming them.
+- When guiding someone through a task, give clear steps and avoid overwhelming them.
 - Do not expose private internal reasoning.
 `;
 
     const messages = [
-        { role: "system", content: systemPrompt },
         {
             role: "system",
-            content: "Current date and time in Uganda: " + ugandaTime +
+            content: systemPrompt
+        },
+        {
+            role: "system",
+            content: "Current date and time in Uganda: " +
+                ugandaTime +
                 ". Uganda uses East Africa Time (UTC+3). Answer local time questions directly."
         }
     ];
 
-    // Use only a small amount of recent conversation history.
     const recentHistory = history.slice(-8).map(item => ({
         role: item.role,
         content: String(item.content || "").slice(-2500)
@@ -323,7 +355,10 @@ CONVERSATION:
 
     trimMessages(messages, recentHistory.length);
 
-    return await generateAIResponse(messages, isProgrammingRequest(message));
+    return await generateAIResponse(
+        messages,
+        isProgrammingRequest(message)
+    );
 }
 
 const server = http.createServer((req, res) => {
@@ -453,12 +488,10 @@ const server = http.createServer((req, res) => {
                     { role: "assistant", content: answer }
                 );
 
-                // Keep only the latest six exchanges in server memory.
                 while (history.length > 12) {
                     history.splice(0, 2);
                 }
 
-                // Prevent individual history entries from becoming enormous.
                 for (const item of history) {
                     if (item.content.length > 5000) {
                         item.content = item.content.slice(-5000);
