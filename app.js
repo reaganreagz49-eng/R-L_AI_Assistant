@@ -4,27 +4,23 @@ const i = document.querySelector("#msg");
 const c = document.querySelector("#chat");
 const b = f.querySelector("button");
 
-const HISTORY_KEY = "rl_chat_history";
+// Clear old saved conversations when the app opens.
+localStorage.removeItem("rl_chat_history");
 
-function saveHistory(t, k) {
-    try {
-        const history = JSON.parse(
-            localStorage.getItem(HISTORY_KEY) || "[]"
-        );
+// Clear temporary server chat when the app opens.
+const chatReset = fetch("/api/clear-chat", {
+    method: "POST"
+}).catch(error => {
+    console.error("Could not clear previous chat:", error);
+});
 
-        history.push({ text: t, type: k });
+// Clear temporary server chat when the app closes.
+window.addEventListener("pagehide", () => {
+    navigator.sendBeacon("/api/clear-chat");
+});
 
-        // Keep the latest 200 messages
-        localStorage.setItem(
-            HISTORY_KEY,
-            JSON.stringify(history.slice(-200))
-        );
-    } catch (error) {
-        console.error("Could not save chat history:", error);
-    }
-}
-
-function add(t, k, save = true) {
+// Add messages to the chat without saving them permanently.
+function add(t, k) {
     let d = document.createElement("div");
     d.className = k;
 
@@ -62,32 +58,9 @@ function add(t, k, save = true) {
 
     c.appendChild(d);
     c.scrollTop = c.scrollHeight;
-
-    if (save) {
-        saveHistory(t, k);
-    }
 }
 
-// Restore previous conversations
-try {
-    const history = JSON.parse(
-        localStorage.getItem(HISTORY_KEY) || "[]"
-    );
-
-    history.forEach(item => {
-        if (
-            item &&
-            typeof item.text === "string" &&
-            (item.type === "user" || item.type === "bot")
-        ) {
-            add(item.text, item.type, false);
-        }
-    });
-} catch (error) {
-    console.error("Could not load chat history:", error);
-}
-
-// Large emoji collection
+// Emoji collection
 const emojiCategories = {
     "Smileys": "😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🫢 🫣 🤫 🤔 🫡 🤐 🤨 😐 😑 😶 🫥 😏 😒 🙄 😬 🤥 😔 😪 🤤 😴 🥱 😷 🤒 🤕 🤢 🤮 🤧 🥵 🥶 🥴 😵 🤯 🤠 🥳 🥸 😎 🤓 🧐 😕 🫤 😟 🙁 ☹️ 😮 😯 😲 😳 🥺 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 👿 💀 ☠️ 💩 🤡 👻 👽 👾 🤖 🎃",
     "Hands": "👋 🤚 🖐️ ✋ 🖖 🫱 🫲 🫳 🫴 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 🖕 👇 ☝️ 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 🫶 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪",
@@ -104,6 +77,7 @@ const emojiCategories = {
 
 f.style.position = "relative";
 
+// Emoji button
 const emojiButton = document.createElement("button");
 emojiButton.type = "button";
 emojiButton.textContent = "😀";
@@ -240,6 +214,7 @@ if (SpeechRecognition) {
 f.insertBefore(emojiButton, i);
 f.appendChild(picker);
 
+// Send messages
 f.onsubmit = async e => {
     e.preventDefault();
 
@@ -252,6 +227,9 @@ f.onsubmit = async e => {
     b.disabled = true;
 
     try {
+        // Make sure the old temporary chat is cleared first.
+        await chatReset;
+
         let r = await fetch("/api/chat", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -261,7 +239,7 @@ f.onsubmit = async e => {
         let d = await r.json();
         add(d.reply || d.error, "bot");
     } catch {
-        add("Cannot reach the local server. Check that it is running.", "bot");
+        add("Cannot reach the server. Please try again.", "bot");
     }
 
     b.disabled = false;
