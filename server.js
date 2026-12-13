@@ -3,19 +3,13 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const { neon } = require("@neondatabase/serverless");
 
 const root = __dirname;
 const port = process.env.PORT || 3000;
 const OWNER_PASSWORD = process.env.OWNER_PASSWORD;
 
-const sessions = new Set();
 const chatHistories = new Map();
 const languageLearningSessions = new Set();
-
-const db = process.env.DATABASE_URL
-    ? neon(process.env.DATABASE_URL)
-    : null;
 
 function getCookie(req, cookieName) {
     const cookies = (req.headers.cookie || "").split(";");
@@ -39,161 +33,71 @@ function passwordMatches(password) {
         crypto.timingSafeEqual(a, b);
 }
 
-function getMemoryUserId(chatId) {
-    return crypto.createHash("sha256")
-        .update(chatId)
+// Neon is not used. Persistent saved memories are disabled.
+async function getSavedMemories() {
+    return [];
+}
+
+// Owner sessions are signed, so they survive Render restarts.
+const OWNER_SESSION_DAYS = 30;
+const OWNER_SESSION_MAX_AGE = OWNER_SESSION_DAYS * 24 * 60 * 60;
+
+function createOwnerSessionToken() {
+    if (!OWNER_PASSWORD) return null;
+
+    const expiresAt = Math.floor(Date.now() / 1000) +
+        OWNER_SESSION_MAX_AGE;
+
+    const payload = String(expiresAt);
+
+    const signature = crypto.createHmac("sha256", OWNER_PASSWORD)
+        .update("rl-owner-session:" + payload)
         .digest("hex");
+
+    return payload + "." + signature;
 }
 
-async function initializeDatabase() {
-    if (!db) {
-        console.log("DATABASE_URL is not configured. Long-term memory is disabled.");
-        return;
+function isOwnerSessionValid(token) {
+    if (!OWNER_PASSWORD || typeof token !== "string") {
+        return false;
     }
 
-    await db`
-        CREATE TABLE IF NOT EXISTS rl_memories (
-            id BIGSERIAL PRIMARY KEY,
-            user_id TEXT NOT NULL,
-            memory TEXT NOT NULL,
-            created_at TIMESTAMPTZ DEFAULT NOW(),
-            UNIQUE(user_id, memory)
-        )
-    `;
+    const parts = token.split(".");
+    if (parts.length !== 2) return false;
 
-    console.log("Neon memory database is ready.");
-}
+    const expiresAtText = parts[0];
+    const suppliedSignature = parts[1];
 
-async function getSavedMemories(chatId) {
-    if (!db) return [];
-
-    try {
-        const userId = getMemoryUserId(chatId);
-
-        const rows = await db`
-            SELECT memory
-            FROM rl_memories
-            WHERE user_id = ${userId}
-            ORDER BY created_at DESC
-            LIMIT 30
-        `;
-
-        return rows.map(row => row.memory);
-    } catch (error) {
-        console.error("Could not load saved memories:", error.message);
-        return [];
+    if (
+        !/^\d+$/.test(expiresAtText) ||
+        !/^[a-f0-9]{64}$/i.test(suppliedSignature)
+    ) {
+        return false;
     }
-}
 
-async function saveMemory(chatId, memory) {
-    if (!db || !memory) return;
+    const expiresAt = Number(expiresAtText);
 
-    const userId = getMemoryUserId(chatId);
-    const cleanMemory = String(memory).trim().slice(0, 500);
-
-    if (!cleanMemory) return;
-
-    try {
-        await db`
-            INSERT INTO rl_memories (user_id, memory)
-            VALUES (${userId}, ${cleanMemory})
-            ON CONFLICT (user_id, memory) DO NOTHING
-        `;
-
-        await db`
-            DELETE FROM rl_memories
-            WHERE user_id = ${userId}
-            AND id NOT IN (
-                SELECT id
-                FROM rl_memories
-                WHERE user_id = ${userId}
-                ORDER BY created_at DESC
-                LIMIT 50
-            )
-        `;
-    } catch (error) {
-        console.error("Could not save memory:", error.message);
+    if (
+        !Number.isSafeInteger(expiresAt) ||
+        expiresAt <= Math.floor(Date.now() / 1000)
+    ) {
+        return false;
     }
-}
 
-async function extractAndSaveMemories(chatId, userMessage, assistantAnswer) {
-    if (!db || !process.env.GROQ_API_KEY) return;
+    const expectedSignature = crypto.createHmac(
+        "sha256",
+        OWNER_PASSWORD
+    )
+        .update("rl-owner-session:" + expiresAtText)
+        .digest();
 
-    try {
-        const response = await fetch(
-            "https://api.groq.com/openai/v1/chat/completions",
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": "Bearer " + process.env.GROQ_API_KEY
-                },
-                signal: AbortSignal.timeout(30000),
-                body: JSON.stringify({
-                    model: "openai/gpt-oss-120b",
-                    max_tokens: 350,
-                    temperature: 0.2,
-                    messages: [
-                        {
-                            role: "system",
-                            content: `
-Identify up to 3 useful facts worth remembering for future conversations.
+    const actualSignature = Buffer.from(
+        suppliedSignature,
+        "hex"
+    );
 
-Prioritize:
-- Long-term user preferences.
-- Ongoing projects and their progress.
-- Important names and relationships the user explicitly shares.
-- Long-term goals and plans.
-- Repeated instructions about how the assistant should help.
-
-Do not save:
-- Passwords, API keys, authentication tokens or financial secrets.
-- Health information or diagnoses.
-- Political or religious beliefs.
-- Sexual information.
-- Temporary questions or one-time requests.
-- Guesses or information not actually stated.
-
-Return ONLY a valid JSON array of short strings.
-If there is nothing useful to remember, return [].
-`
-                        },
-                        {
-                            role: "user",
-                            content:
-                                "User message:\n" + userMessage +
-                                "\n\nAssistant response:\n" + assistantAnswer
-                        }
-                    ]
-                })
-            }
-        );
-
-        if (!response.ok) {
-            console.error("Memory extraction failed:", response.status);
-            return;
-        }
-
-        const data = await response.json();
-        const content = data.choices?.[0]?.message?.content || "[]";
-
-        const cleaned = content
-            .replace(/```json/gi, "")
-            .replace(/```/g, "")
-            .trim();
-
-        const memories = JSON.parse(cleaned);
-
-        if (!Array.isArray(memories)) return;
-
-        for (const memory of memories.slice(0, 3)) {
-            if (typeof memory === "string") {
-                await saveMemory(chatId, memory);
-            }
-        }
-    } catch (error) {
-        console.error("Memory extraction error:", error.message);
-    }
+    return actualSignature.length === expectedSignature.length &&
+        crypto.timingSafeEqual(actualSignature, expectedSignature);
 }
 
 function needsSearch(message) {
@@ -210,7 +114,8 @@ function needsSearch(message) {
         /\b(uganda|ugandan|ugx)\b/i.test(q) &&
         /\b(business|register|registration|tax|permit|licence|license|agent|profit|airtime|mobile money|capital|start-up|startup|investment)\b/i.test(q);
 
-    return currentInformation.test(q) || UgandaBusinessInformation;
+    return currentInformation.test(q) ||
+        UgandaBusinessInformation;
 }
 
 function isHealthAlertQuery(query) {
@@ -288,7 +193,8 @@ function trimMessages(messages, historyCount) {
             total + String(item.content || "").length, 0);
     }
 
-    while (totalCharacters() > maxInputCharacters && historyCount > 0) {
+    while (totalCharacters() > maxInputCharacters &&
+        historyCount > 0) {
         messages.splice(2, 1);
         historyCount--;
     }
@@ -304,7 +210,10 @@ function trimMessages(messages, historyCount) {
         searchMessage.content =
             searchMessage.content.slice(
                 0,
-                Math.max(0, searchMessage.content.length - excess - 100)
+                Math.max(
+                    0,
+                    searchMessage.content.length - excess - 100
+                )
             );
     }
 
@@ -398,7 +307,7 @@ async function reply(message, isOwner, history, memories, isLearning) {
 
     const memoryText = memories.length
         ? memories.map(item => "- " + item).join("\n")
-        : "No saved memories yet.";
+        : "No saved memories are available in this version.";
 
     const systemPrompt = `
 You are R&L AI Assistant, an intelligent and friendly AI created and owned by Reagan.
@@ -421,10 +330,7 @@ If asked who your boss's girlfriend is, who Reagan's girlfriend is, or similar q
 Never guess a different name.
 
 LONG-TERM MEMORY:
-You have access to saved information from earlier conversations.
-Use it naturally when it is relevant.
-Do not claim to remember something that is not in the saved memories or current conversation.
-Do not reveal saved private information to unrelated users.
+Do not claim to remember information from earlier chats unless it is included in the current conversation or saved memories below.
 Saved memories:
 ${memoryText}
 
@@ -587,7 +493,7 @@ const server = http.createServer((req, res) => {
 
         return res.end(JSON.stringify({
             success: true,
-            message: "Temporary chat cleared. Saved memories are preserved."
+            message: "Temporary chat cleared."
         }));
     }
 
@@ -671,12 +577,22 @@ const server = http.createServer((req, res) => {
                         }));
                     }
 
-                    const token = crypto.randomBytes(32).toString("hex");
-                    sessions.add(token);
+                    const token = createOwnerSessionToken();
+
+                    if (!token) {
+                        res.writeHead(500, {
+                            "Content-Type": "application/json"
+                        });
+
+                        return res.end(JSON.stringify({
+                            error: "Owner login is not configured. Set OWNER_PASSWORD in Render environment variables."
+                        }));
+                    }
 
                     const cookies = [
                         "owner_session=" + token +
-                        "; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400" +
+                        "; HttpOnly; SameSite=Strict; Path=/; Max-Age=" +
+                        OWNER_SESSION_MAX_AGE +
                         secureCookie
                     ];
 
@@ -690,6 +606,7 @@ const server = http.createServer((req, res) => {
 
                     res.writeHead(200, {
                         "Content-Type": "application/json",
+                        "Cache-Control": "no-store",
                         "Set-Cookie": cookies
                     });
 
@@ -699,7 +616,7 @@ const server = http.createServer((req, res) => {
                 }
 
                 const token = getCookie(req, "owner_session");
-                const isOwner = token && sessions.has(token);
+                const isOwner = isOwnerSessionValid(token);
 
                 if (wantsToStopLanguageLearning(message)) {
                     languageLearningSessions.delete(chatId);
@@ -707,7 +624,7 @@ const server = http.createServer((req, res) => {
                     languageLearningSessions.add(chatId);
                 }
 
-                const memories = await getSavedMemories(chatId);
+                const memories = await getSavedMemories();
                 const isLearning = languageLearningSessions.has(chatId);
 
                 const answer = await reply(
@@ -752,11 +669,6 @@ const server = http.createServer((req, res) => {
 
                 res.writeHead(200, headers);
                 res.end(JSON.stringify({ reply: answer }));
-
-                extractAndSaveMemories(chatId, message, answer)
-                    .catch(error => {
-                        console.error("Background memory error:", error.message);
-                    });
 
             } catch (error) {
                 console.error("Chat error:", error);
@@ -841,12 +753,6 @@ const server = http.createServer((req, res) => {
     });
 });
 
-initializeDatabase()
-    .catch(error => {
-        console.error("Neon database initialization failed:", error.message);
-    })
-    .finally(() => {
-        server.listen(port, () => {
-            console.log("R&L AI Assistant running at port " + port);
-        });
-    });
+server.listen(port, () => {
+    console.log("R&L AI Assistant running at port " + port);
+});
