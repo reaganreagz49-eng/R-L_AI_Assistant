@@ -232,6 +232,26 @@ function getRateLimitMessage(errorData) {
         seconds + " seconds, then try again.";
 }
 
+// Remove unwanted Markdown formatting from ordinary replies.
+// Programming code inside fenced code blocks is preserved.
+function cleanMarkdownFormatting(text) {
+    const parts = String(text || "").split(/(```[\s\S]*?```)/g);
+
+    return parts.map((part, index) => {
+        if (index % 2 === 1) return part;
+
+        return part
+            .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+            .replace(/^\s{0,3}(?:[-*+]\s+|\d+[.)]\s+)/gm, "")
+            .replace(/^\s{0,3}(?:---+|___+|\*\*\*+)\s*$/gm, "")
+            .replace(/\*\*(.*?)\*\*/gs, "$1")
+            .replace(/__(.*?)__/gs, "$1")
+            .replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, "$1")
+            .replace(/(?<!_)_([^_\n]+)_(?!_)/g, "$1")
+            .replace(/`([^`\n]+)`/g, "$1");
+    }).join("");
+}
+
 async function generateAIResponse(messages, programmingRequest) {
     const maxTokens = programmingRequest ? 2200 : 900;
 
@@ -276,11 +296,11 @@ async function generateAIResponse(messages, programmingRequest) {
     const finishReason = data.choices?.[0]?.finish_reason;
 
     if (finishReason === "length") {
-        return answer +
+        return cleanMarkdownFormatting(answer) +
             "\n\nThe response reached its length limit. Ask me to continue if you need the remaining part.";
     }
 
-    return answer.trim();
+    return cleanMarkdownFormatting(answer).trim();
 }
 
 async function reply(message, isOwner, history, memories, isLearning) {
@@ -363,7 +383,7 @@ PLAIN TEXT FORMATTING:
 - Avoid unnecessary backticks, decorative symbols and formatting characters.
 - Do not start headings with # symbols.
 - Prefer short paragraphs and simple sentences.
-- Use numbered lists or ordinary bullet points only when they genuinely help.
+- Avoid numbered lists and bullet points unless they genuinely help.
 - Do not display Markdown syntax as ordinary text.
 - Do not sacrifice clarity or useful information just to avoid formatting.
 - EXCEPTION: When providing programming code, use proper language-labelled code blocks. Keep code complete and copyable. Clearly identify filenames outside code blocks.
