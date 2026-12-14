@@ -29,6 +29,55 @@ function add(t, k) {
     d.appendChild(message);
 
     if (k === "bot") {
+        // Copy button
+        const copyButton = document.createElement("button");
+        copyButton.type = "button";
+        copyButton.textContent = "📋";
+        copyButton.title = "Copy answer";
+
+        Object.assign(copyButton.style, {
+            marginLeft: "8px",
+            cursor: "pointer",
+            border: "none",
+            background: "transparent",
+            padding: "4px"
+        });
+
+        copyButton.onclick = async () => {
+            try {
+                await navigator.clipboard.writeText(t);
+                copyButton.textContent = "✅";
+                copyButton.title = "Copied!";
+
+                setTimeout(() => {
+                    copyButton.textContent = "📋";
+                    copyButton.title = "Copy answer";
+                }, 2000);
+            } catch (error) {
+                const temporary = document.createElement("textarea");
+                temporary.value = t;
+                document.body.appendChild(temporary);
+                temporary.select();
+
+                const copied = document.execCommand("copy");
+                temporary.remove();
+
+                if (copied) {
+                    copyButton.textContent = "✅";
+                    copyButton.title = "Copied!";
+                    setTimeout(() => {
+                        copyButton.textContent = "📋";
+                        copyButton.title = "Copy answer";
+                    }, 2000);
+                } else {
+                    alert("Could not copy this answer.");
+                }
+            }
+        };
+
+        d.appendChild(copyButton);
+
+        // Read aloud button
         const speakButton = document.createElement("button");
         speakButton.type = "button";
         speakButton.textContent = "🔊";
